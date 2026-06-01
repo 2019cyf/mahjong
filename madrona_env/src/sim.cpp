@@ -582,6 +582,36 @@ static inline int32_t nextWallSizeOf(const MahjongState& s, int32_t ref) {
     return s.wall_size[(ref + 1) % consts::numPlayers];
 }
 
+// Fan total for the LEGAL-MASK HU check, using the same win flags as the apply
+// path (applyZimoHu / applyRonHu / applyQGHHu). The legal mask must offer HU
+// only when the hand actually reaches >=minFan, not merely a winning shape —
+// otherwise sub-8-fan shapes are offered then silently force-discarded/passed,
+// diverging from the Python engine (which runs the full fan check in
+// legal_actions).
+static int32_t huFanForLegal(const MahjongState& s, int32_t actor,
+                             int32_t win_tile, bool is_draw, bool is_claim,
+                             bool is_qgh) {
+    (void)is_qgh;
+    bool self_drawn = is_draw;
+    bool fourth = (s.shown_tile_counts[win_tile] >= 3);
+    bool about_kong, wall_last, hand_excl;
+    if (is_draw) {
+        about_kong = s.last_action_was_kong != 0;
+        wall_last  = (nextWallSizeOf(s, actor) == 0);
+        hand_excl  = false;                 // zimo: hand_counts includes win tile
+    } else if (is_claim) {
+        about_kong = s.last_action_was_kong != 0;
+        wall_last  = (nextWallSizeOf(s, s.last_discarder) == 0);
+        hand_excl  = true;
+    } else { // qgh
+        about_kong = true;
+        wall_last  = (nextWallSizeOf(s, s.pending_bu_gang_player) == 0);
+        hand_excl  = true;
+    }
+    return computeFanTotal(s, actor, win_tile, self_drawn, about_kong,
+                           wall_last, fourth, hand_excl);
+}
+
 static void applyZimoHu(MahjongState& s) {
     int32_t p = s.current_player;
     int32_t win_tile = s.last_drawn_tile;
@@ -638,46 +668,32 @@ static void applyQGHHu(MahjongState& s, int32_t player) {
 }
 
 // ---------- Claim resolution (after 3 claim responses collected) ----------
-// Mirrors the Botzone judge (judge/main.cpp) priority + ordering exactly:
-//   1. HU  — DISTANCE order (closest downstream wins). claim_queue is
-//            distance-ordered (slot 0 = discarder+1), so the first HU in slot
-//            order is the closest. Matches checkInputPLAY1.
-//   2. PENG / MING_GANG — ONE tier, ABSOLUTE SEAT order (lowest seat wins).
-//            Matches checkInputPLAY2's seat-index scan (it does not prefer
-//            GANG over PENG by type). NB: no-op vs distance — two players can
-//            never claim PENG/GANG on one tile (>4 copies needed).
-//   3. CHI — only the single downstream claimer. Matches checkInputPLAY3.
-//   4. otherwise all-PASS.
+static int32_t claimPriority(int32_t kind) {
+    if (kind == consts::ActHu) return 4;
+    if (kind == consts::ActMingGang) return 3;
+    if (kind == consts::ActPeng) return 2;
+    if (kind == consts::ActChi) return 1;
+    return 0;
+}
+
 static void resolveClaims(MahjongState& s) {
-    // 1) HU in distance order.
-    for (int32_t i = 0; i < consts::numPlayers - 1; ++i) {
-        if (s.claims_kind[i] == consts::ActHu) { applyRonHu(s, s.claim_queue[i]); return; }
+    // Find highest-priority claim, ties broken by lowest slot (closest to discarder).
+    int32_t best = 0;
+    int32_t best_prio = claimPriority(s.claims_kind[0]);
+    for (int32_t i = 1; i < consts::numPlayers - 1; ++i) {
+        int32_t pr = claimPriority(s.claims_kind[i]);
+        if (pr > best_prio) { best = i; best_prio = pr; }
     }
-    // 2) PENG / MING_GANG in absolute seat order (lowest seat index wins).
-    int32_t best_pg = -1;
-    int32_t best_seat = consts::numPlayers;
-    for (int32_t i = 0; i < consts::numPlayers - 1; ++i) {
-        int32_t k = s.claims_kind[i];
-        if (k == consts::ActPeng || k == consts::ActMingGang) {
-            int32_t seat = s.claim_queue[i];
-            if (seat < best_seat) { best_seat = seat; best_pg = i; }
-        }
-    }
-    if (best_pg >= 0) {
-        int32_t wp = s.claim_queue[best_pg];
-        if (s.claims_kind[best_pg] == consts::ActMingGang) applyMingGang(s, wp, s.claims_tile[best_pg]);
-        else                                               applyPeng(s, wp, s.claims_tile[best_pg]);
-        return;
-    }
-    // 3) CHI (only the downstream player can have offered it).
-    for (int32_t i = 0; i < consts::numPlayers - 1; ++i) {
-        if (s.claims_kind[i] == consts::ActChi) {
-            applyChi(s, s.claim_queue[i], s.claims_tile[i], s.claims_chi_mid[i]);
-            return;
-        }
-    }
-    // 4) all-PASS.
-    applyAllPass(s);
+    int32_t wp = s.claim_queue[best];
+    int32_t kind = s.claims_kind[best];
+    int32_t tile = s.claims_tile[best];
+    int32_t chi_mid = s.claims_chi_mid[best];
+
+    if (best_prio == 0)                         applyAllPass(s);
+    else if (kind == consts::ActHu)             applyRonHu(s, wp);
+    else if (kind == consts::ActMingGang)       applyMingGang(s, wp, tile);
+    else if (kind == consts::ActPeng)           applyPeng(s, wp, tile);
+    else if (kind == consts::ActChi)            applyChi(s, wp, tile, chi_mid);
 }
 
 static void resolveQGH(MahjongState& s) {
@@ -733,7 +749,10 @@ static bool claimActorHasNonPassOption(const MahjongState& s) {
     if (win_tile >= 0 && can_hu_phase) {
         int32_t excl[consts::numTileTypes];
         for (int t = 0; t < consts::numTileTypes; ++t) excl[t] = s.hand_counts[actor][t];
-        if (huShapeCheck(excl, s.meld_count[actor], win_tile)) return true;
+        if (huShapeCheck(excl, s.meld_count[actor], win_tile)
+            && huFanForLegal(s, actor, win_tile, /*is_draw=*/false, is_claim,
+                             is_qgh) >= consts::minFan)
+            return true;
     }
     return false;
 }
@@ -1165,7 +1184,9 @@ inline void legalSystem(Engine& ctx, MahjongState& s) {
         // For DRAW the hand already includes the drawn tile; remove it to get
         // the "excluding win tile" form expected by is_basic_form_win.
         if (is_draw && excl[win_tile] > 0) excl[win_tile] -= 1;
-        if (huShapeCheck(excl, s.meld_count[actor], win_tile)) {
+        if (huShapeCheck(excl, s.meld_count[actor], win_tile)
+            && huFanForLegal(s, actor, win_tile, is_draw, is_claim, is_qgh)
+                   >= consts::minFan) {
             m.v[consts::idxHu] = 1;
         }
     }
