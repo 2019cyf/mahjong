@@ -117,6 +117,8 @@ release/    best_rule.pt (shipped weights; release asset)
 
 `{"iteration": int, "model_state": dict, "optim_state": dict, "cfg": dict}`.
 Bare `state_dict` files also load (`PPOTrainer.load_checkpoint` detects both).
+The shipped `release/best_rule.pt` is inference-only — `optim_state` is
+stripped (loads fine for play/eval; resume training from a full checkpoint).
 
 ## Credits
 

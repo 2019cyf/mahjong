@@ -6,14 +6,14 @@
 **/.pytest_cache/
 .ipynb_checkpoints/
 
-# Model weights / checkpoints — kept OUT of git history.
-# The shipped model (release/best_rule.pt, 37MB) is published as a GitHub
-# release ASSET, not committed. See release/README.md. If you instead prefer
-# it in-repo, use Git LFS or `git add -f release/best_rule.pt`.
+# Model weights / checkpoints — training artifacts excluded.
 *.pt
 *.pth
 checkpoints/
 checkpoints_*/
+
+# ...but the single shipped model IS committed in-repo (negation overrides *.pt)
+!release/best_rule.pt
 
 # SECRETS — play-UI session bearer tokens are runtime-generated; never commit
 play_ui/users.json
