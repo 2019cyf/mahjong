@@ -1,0 +1,46 @@
+game:
+  name: mahjong_mcr
+  full_name: "Chinese Standard Mahjong (国标麻将, MCR)"
+  num_players: 4
+  num_tile_types: 34
+  hand_size: 13
+  deck_size: 136
+  flowers: false
+  hu_min_fan: 8
+
+env:
+  obs_len: 421
+  device: auto         # auto | cpu | cuda
+  num_envs: auto       # auto = sized from device free memory at construction
+  prevalent_wind: 0
+  dealer: 0
+
+reward:
+  # The env always returns both signals. The trainer picks which one to fit.
+  # Phase A~C: optimize win_reward (cross-entropy on hu/draw/lose).
+  # Phase D (Skill 5.5 fine-tune): optimize score_reward (MCR fan-based, zero-sum).
+  win_reward_terminal: ±1   # winner=+1, losers=-1, draw=0 (per-seat)
+  score_reward_terminal: int  # MCR scoring: ron pays (8+fan) + 8/8; zimo each pays (8+fan)
+
+training:
+  algorithm: ppo            # PPO baseline; Phase C upgrades to IS-MCTS for imperfect-info determ.
+  optimizer: adamw
+  lr: 3.0e-4
+  ppo_clip: 0.2
+  gamma: 0.99
+  gae_lambda: 0.995    # ~MC for sparse terminal reward; 0.995^30 ≈ 0.86 retention
+  rollout_envs: auto
+  rollout_steps: 256
+  minibatch_size: 4096
+  ppo_epochs: 4
+  entropy_coef: 0.01
+  value_coef: 0.5
+  max_grad_norm: 0.5
+
+self_play:
+  league_size: 8
+  snapshot_every_iters: 50
+
+paths:
+  checkpoints: checkpoints
+  reports: reports

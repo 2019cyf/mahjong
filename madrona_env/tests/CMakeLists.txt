@@ -1,0 +1,2 @@
+add_executable(test_fan_smoke test_fan_smoke.cpp)
+target_link_libraries(test_fan_smoke PRIVATE mahjong_fan)

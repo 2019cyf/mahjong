@@ -1,0 +1,16 @@
+# Core
+torch>=2.0
+numpy>=1.24
+
+# Fan / shanten — install from source per https://github.com/ailab-pku/PyMahjongGB
+# pip install MahjongGB
+MahjongGB
+
+# Play UI (human-vs-AI server: scripts/play_ui.py)
+flask>=3.0
+
+# Training extras
+PyYAML>=6.0
+
+# Dev / testing
+pytest>=7.0

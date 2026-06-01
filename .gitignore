@@ -1,0 +1,36 @@
+# Python
+**/__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+**/.pytest_cache/
+.ipynb_checkpoints/
+
+# Model weights / checkpoints — kept OUT of git history.
+# The shipped model (release/best_rule.pt, 37MB) is published as a GitHub
+# release ASSET, not committed. See release/README.md. If you instead prefer
+# it in-repo, use Git LFS or `git add -f release/best_rule.pt`.
+*.pt
+*.pth
+checkpoints/
+checkpoints_*/
+
+# SECRETS — play-UI session bearer tokens are runtime-generated; never commit
+play_ui/users.json
+*.tmp
+
+# madrona native build output (rebuild from madrona_env/ sources; see README)
+madrona_env/build/
+madrona_env/external_madrona/
+**/build/
+
+# Logs / generated
+*.log
+*.out
+*.jsonl
+nohup.out
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
