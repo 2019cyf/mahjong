@@ -1,0 +1,27 @@
+mahjong-mcr-rl-v3
+Copyright (c) 2026 mahjong-mcr-rl-v3 authors
+Licensed under the MIT License (see LICENSE).
+
+This product includes third-party software:
+
+1. mahjong-algorithm — Chinese Standard Mahjong fan & shanten calculator
+   Author: Jeff Wang <summer_insects@163.com>
+   License: MIT (Copyright (c) 2016-2020)
+   The C++ sources are vendored verbatim under madrona_env/src/fan/
+   (fan_calculator.{cpp,h}, shanten.{cpp,h}, standard_tiles.h, tile.h);
+   each file retains its original MIT header.
+   Upstream: https://github.com/summerinsects/mahjong-algorithm
+
+2. PyMahjongGB — Python binding of the above fan/shanten calculator (ailab-pku)
+   Used at runtime (game/fan.py, env/v3_observation.py) as the canonical
+   >=8-fan win check. Install via `pip install MahjongGB`.
+   Upstream: https://github.com/ailab-pku/PyMahjongGB
+
+3. Madrona engine — high-throughput batch simulator (MIT)
+   Build-time dependency. The madrona sources are NOT redistributed here
+   (madrona_env/external_madrona/ is gitignored and fetched at build time);
+   madrona_env/src/* is written against its API.
+   Upstream: https://github.com/shacklettbp/madrona
+
+Runtime dependencies not redistributed: PyTorch & NumPy (BSD-3-Clause),
+Flask (BSD-3-Clause).

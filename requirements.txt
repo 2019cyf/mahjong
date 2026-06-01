@@ -8,9 +8,3 @@ MahjongGB
 
 # Play UI (human-vs-AI server: scripts/play_ui.py)
 flask>=3.0
-
-# Training extras
-PyYAML>=6.0
-
-# Dev / testing
-pytest>=7.0

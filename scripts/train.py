@@ -84,8 +84,9 @@ def main() -> int:
     p.add_argument("--eval_games", type=int, default=300,
                    help="games per baseline per eval cycle")
     p.add_argument("--eval_baselines", default="random",
-                   help="comma-separated baselines: 'random', 'model:<ckpt>'. "
-                        "'rule' is not available in v3.")
+                   help="comma-separated baselines: 'random', 'rule', "
+                        "'model:<ckpt>'. 'rule' is routed through eval_ckpt.py "
+                        "/ evaluation.baseline.RuleBaseline (needs PyMahjongGB).")
     p.add_argument("--eval_log_file", default=None)
     args = p.parse_args()
 

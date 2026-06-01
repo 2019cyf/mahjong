@@ -17,6 +17,13 @@ Both share the same 109-action layout and the v3 observation
 `env/constants.py`; `from env import NUM_ACTIONS` works even without the
 madrona extension built (the madrona import is guarded).
 
+The two backends are kept behaviourally identical: a lockstep diff of the
+Python engine vs madrona over 10,000+ random games (~1M steps) shows **zero
+mismatches** across observation, action-history, legal-action mask, actor, and
+terminal — after fixing the madrona legal mask to require ≥8 fan before
+offering HU (`madrona_env/src/sim.cpp:huFanForLegal`, matching the Python
+engine's `legal_actions`).
+
 ## Model
 
 Default policy is **`MahjongCNNLSTMPolicy`** (`model/cnn_lstm_policy.py`,
@@ -28,15 +35,15 @@ kept for ablation. The reward channel used for the shipped weights is
 ### Shipped weights (`release/best_rule.pt`)
 
 Best checkpoint by **EV vs the rule baseline** (deterministic argmax,
-1000 fixed deals):
+1000 fixed deals; figures come from the training run's eval logs and are not
+reproducible from this repo alone):
 
 | model | vs rule (EV / win%) | vs random (EV / win%) |
 |---|---|---|
 | `release/best_rule.pt` | **+11.69 / 39.7%** | +27.9 / 60.5% |
 
-(A separate `best_random.pt`, +29.81 EV / 64.3% win vs random, exists from the
-same run — ask if you want it published too.) The model is **attached as a
-GitHub release asset**, not committed to git history. Download:
+The model is **attached as a GitHub release asset**, not committed to git
+history. Download:
 
 ```bash
 gh release download v3.0 -p best_rule.pt -D release/    # or curl the asset URL
@@ -100,7 +107,7 @@ game/       pure-Python TensorMahjongEngine (engine, state, actions, tiles, fan)
 model/      cnn_lstm_policy.py (default) + hybrid/token policies, MODEL_REGISTRY
 play_ui/    Flask human-vs-AI server (ai.py inference, session.py, auth.py, index.html)
 training/   ppo.py, buffer.py (per-player GAE, full-batch chunked update)
-evaluation/ match.py, baseline.py (Random + Model; rule baseline madrona-side stub)
+evaluation/ match.py, baseline.py (Random + Model + Rule; Rule decodes obs and minimises shanten via PyMahjongGB)
 scripts/    train.py, eval_ckpt.py, play_ui.py, selfplay_record.py, analyze_paipu.py, verify_*.py
 madrona_env/ C++ sim sources (build/ is gitignored — rebuild locally)
 release/    best_rule.pt (shipped weights; release asset)
@@ -110,3 +117,13 @@ release/    best_rule.pt (shipped weights; release asset)
 
 `{"iteration": int, "model_state": dict, "optim_state": dict, "cfg": dict}`.
 Bare `state_dict` files also load (`PPOTrainer.load_checkpoint` detects both).
+
+## Credits
+
+- Fan & shanten calculation: **mahjong-algorithm** by Jeff Wang (MIT) —
+  vendored under `madrona_env/src/fan/`, and used at runtime via
+  **[PyMahjongGB](https://github.com/ailab-pku/PyMahjongGB)** (ailab-pku).
+- Batch simulator: the **[madrona](https://github.com/shacklettbp/madrona)**
+  engine (build-time dependency).
+
+See `NOTICE` for full third-party attribution. Licensed under MIT (`LICENSE`).
